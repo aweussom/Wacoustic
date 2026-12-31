@@ -27,3 +27,10 @@
 - **A latency of its own for each note (the note sounds when the pick lets go, 11 to 40 ms after the note-on).** Verdict: no. It
   is how the first samples were (the recordings start with the touch), and a strum's strings then land up to tens of ms from where
   they were asked. Every note sounds 40 ms after its note-on, the touch inside that time, and the host is told.
+- **A hand's damping that only rises with the partial's frequency (dead and palm-muted strokes, the first trial, 2026-12-31).**
+  Verdict: not kept, before anybody listened. A dead stroke was an open one with 120 + 0.15 per Hz added to every partial's decay
+  [1/s], a palm mute with 15 + 0.085 per Hz. Nothing of the string was left but the body's thump: a dead stroke's first 30 ms had
+  its centre at 160-250 Hz on every string (an open high E: 810 Hz) and its peak 5-10 dB under the open stroke's, because the
+  high partials died faster than the 1.2 ms they take to rise. A finger lying on a string takes its share at each passing of the
+  wave, the same of every partial, so what it adds goes with the note's frequency, not the partial's; and the partial must start
+  where an open one does. That is the trial in TODO.
