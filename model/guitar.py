@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 """A steel-string acoustic guitar from modal strings: each partial is a damped sine.
 
 The string physics (inharmonicity, two polarisations, losses that rise with frequency) follows the Wbass prototype, which took it from
@@ -39,6 +39,11 @@ def load():
 # 15-32 ms (median 24), heard as a soft thump 30 dB under the note's peak, mostly under 400 Hz.
 CONTACT_MS, CONTACT_DB = (15.0, 32.0), -30.0
 CONTACT_HZ, CONTACT_BAND_DB = [100, 200, 400, 800, 1600, 3200, 6400, 12800], [-3, -4, -16, -20, -28, -25, -33]
+# The peak of a note's first 100 ms (over 2 ms) lies this far over the rms of its partials once risen: the median of 210 notes (every
+# string, frets 0-18, five strengths; from 2.7 to 7.6 dB). So the touch can be set against the note before the note is made, which
+# a plug-in must.
+PEAK_DB = 4.4
+PLANES = ((1.0, 0.0), (0.4, 0.3))               # the string's two planes: level, Hz apart
 
 
 def lead(string, fret, velocity=80, seed=0):
@@ -47,17 +52,26 @@ def lead(string, fret, velocity=80, seed=0):
     return int(rng.uniform(*CONTACT_MS) * (1.25 - 0.5 * velocity / 127) / 1000 * RATE)
 
 
-def contact(n_lead, rng):
-    """The pick on the string: band-shaped noise that swells a little until the note is let go and dies in a few ms after. Its level
-    over the time on the string is 1."""
-    n, size = n_lead + int(0.012 * RATE), 8192
+def noise(rng, size=65536):
+    """Noise with the touch's spectrum: each band has its share of the energy, whatever its width."""
     spec = np.fft.rfft(rng.standard_normal(size))
     f = np.fft.rfftfreq(size, 1 / RATE)
     gain = np.zeros(len(f))
     for lo, hi, db in zip(CONTACT_HZ, CONTACT_HZ[1:], CONTACT_BAND_DB):
         band = (f >= lo) & (f < hi)
-        gain[band] = np.sqrt(10 ** (db / 10) / band.sum())          # the band's share of the energy, whatever its width
-    x = np.fft.irfft(spec * gain, size)[1000:1000 + n]
+        gain[band] = np.sqrt(10 ** (db / 10) / band.sum())
+    return np.fft.irfft(spec * gain, size)
+
+
+NOISE = noise(np.random.default_rng(1))         # made once; a note takes its piece from a place of its own
+
+
+def contact(n_lead, rng):
+    """The pick on the string: a piece of NOISE that swells a little until the note is let go and dies in a few ms after. Its level
+    over the time on the string is 1."""
+    n = n_lead + int(0.012 * RATE)
+    start = int(rng.uniform(0, len(NOISE) - n))
+    x = NOISE[start:start + n].copy()
     t = np.arange(n)
     shape = np.minimum(t / (0.003 * RATE), 1) * (0.7 + 0.3 * np.minimum(t / n_lead, 1))
     shape[n_lead:] *= np.exp(-(t[n_lead:] - n_lead) / (0.003 * RATE))
@@ -74,6 +88,7 @@ def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0):
     out = np.zeros_like(t)
     body_f, body_db = np.log(p["body"]["hz"]), np.array(p["body"]["db"])
     soft = (80 - velocity) / 127                                    # params are measured at 80: gentler loses top, harder gains
+    risen = 0.0
     for k in range(1, 200):
         fk = k * f0 * np.sqrt((1 + b * k * k) / (1 + b))
         if fk > 12000:
@@ -81,7 +96,8 @@ def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0):
         amp = (pluck_shape(k, p["pluck"], fret) + 0.02 / k) * 10 ** (np.interp(np.log(fk), body_f, body_db) / 20)
         amp *= np.exp(-soft * min(fk, 5000) / 2500)
         sigma = np.interp(np.log(fk), np.log(s["decay_hz"]), s["decay"])
-        for level, detune in ((1.0, 0.0), (0.4, 0.3)):              # two planes, slightly apart in pitch
+        risen += sum(level * level for level, _ in PLANES) * amp * amp / 2
+        for level, detune in PLANES:
             env = np.exp(-sigma * t) * (1 - np.exp(-t / 0.0012))
             out += level * amp * env * np.sin(2 * np.pi * (fk + detune) * t + rng.uniform(0, 0.3))
     top = max((pluck_shape(k, p["pluck"], fret) * 10 ** (np.interp(np.log(k * f0), body_f, body_db) / 20) for k in (1, 2, 3)))
@@ -91,10 +107,9 @@ def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0):
     out[off] *= np.exp(-(t[off] - hold) * 30)                       # the hand stops the string
     n = min(len(out), int(0.01 * RATE))
     out[-n:] *= np.linspace(1, 0, n)
-    out *= 10 ** (s["level_db"] / 20) * (velocity / 80) ** 0.8
-    first = out[:int(0.1 * RATE)] ** 2
-    peak = np.sqrt(np.convolve(first, np.ones(96) / 96, "same").max())
-    pre = contact(n_lead, rng) * peak * 10 ** (CONTACT_DB / 20)
+    gain = 10 ** (s["level_db"] / 20) * (velocity / 80) ** 0.8
+    out *= gain
+    pre = contact(n_lead, rng) * np.sqrt(risen) * gain * 10 ** ((PEAK_DB + CONTACT_DB) / 20)
     whole = np.concatenate([np.zeros(n_lead), out])                 # the note is let go n_lead samples in
     whole[:len(pre)] += pre[:len(whole)]
     return whole

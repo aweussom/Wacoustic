@@ -13,3 +13,20 @@
 - The owner judges by ear, on the listening page, and writes his comment under the sample. One change per sample, so that the comment
   says what it is about; a model that sounds different gets the next letter in compare.py's VERSION, so that a comment stays with
   the sound it was about. Read his comments before changing the model.
+- Licence: GPL-3.0-or-later for the whole repository (the owner, 2026-12-31). `engine/` and `model/` still hold only our own code
+  and figures: nothing copied from the shell or from anybody's GPL or AGPL source, and `engine/` uses nothing but the standard
+  library. That keeps the owner free to put the guitar into a program of his own under other terms.
+- **The engine is the model.** `engine/guitar.cpp` follows `model/guitar.py` line for line; after a change to either, to
+  `params.json` or to a figure in guitar.py: `python model/export.py`, build `render`, and `python model/check_engine.py` must say
+  so (single notes to 2e-6 of the peak; passages to 3e-3, since the model counts a note's length in fractions of a sample).
+  `engine/params.inc` is written by export.py: never by hand.
+- The engine runs at 48 kHz only (the shell's resampler does the rest), allocates nothing after its constructor, and works a note's
+  figures out in noteOn(), before the touch: nothing in a note may need the rendered note (the touch's level is set against the
+  partials, PEAK_DB).
+- `Guitar::kLead` (40 ms) is `Product::engineLatencyMs` in product/Product.cpp: change both or neither.
+- Saved in projects, so never renamed or reordered: `Product::name` "Wacoustic", the plug-in code WAcG, the controls `guitar_pick`,
+  `guitar_tone`, `guitar_decay`, `guitar_body`, `guitar_keys` and their order, the presets' places (their MIDI programs) and names.
+  New ones at the end.
+- The shell's rules hold here too (`../../common/CLAUDE.md`): nothing allocated, locked or printed on the audio thread; plain drawn
+  controls.
+- No chorus on an acoustic guitar (the owner, 2026-12-31): no such effect in the plug-in, none in a preset. Dimension and reverb only.

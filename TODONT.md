@@ -18,3 +18,12 @@
   2 ms above; the model's is 1.2 ms everywhere).** Verdict: not picked. Heard by itself as variant D beside C (the same without it), the
   owner wrote "Bra" under C and nothing under D (2026-12-31). The code is taken out; a time constant by frequency in note()'s
   envelope, 4 ms at 1.6 kHz, 2.5 ms at 3.2 kHz, 0.8 ms at 8 kHz, was the whole of it.
+- **The touch's level set against the peak of the rendered note (the first version of the pick's touch).** Verdict: not in real
+  time. The touch comes before the note, so the note would have to be rendered ahead: 100 ms of up to 290 partials at every
+  note-on, on the audio thread. The peak lies 4.4 dB over the rms of the note's partials once risen (median of 210 notes, from 2.7
+  to 7.6 dB), and that is known at the note-on: PEAK_DB. The sound moved by 35 dB under itself, all of it in the touch.
+- **The touch's noise made anew for every note (8192 normal numbers, two FFTs).** Verdict: no. About half a millisecond at every
+  note-on, six at once in a chord, on the audio thread. One table made once, and a note takes its piece from a place of its own.
+- **A latency of its own for each note (the note sounds when the pick lets go, 11 to 40 ms after the note-on).** Verdict: no. It
+  is how the first samples were (the recordings start with the touch), and a strum's strings then land up to tens of ms from where
+  they were asked. Every note sounds 40 ms after its note-on, the touch inside that time, and the host is told.

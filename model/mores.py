@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Reads Robert Mores' guitar archive (Zenodo 4604577, CC BY 4.0): qualified_selected_impulses.mat.
 
 The matrix is (guitar 1..65, 3 x 48000 samples: hammer at the bridge's bass, centre, treble, channel): channels 0 the impulse hammer,

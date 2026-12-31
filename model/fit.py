@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Measures params.json from Meta Open Sound's steel guitar (CC0), the medium strength.
 
     python model/fit.py <folder with the INSGuitarSteel_*.wav files>

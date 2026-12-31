@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Writes the model and the recordings side by side to the listening page: Gitar-*.wav.
 
     python model/compare.py <Meta steel guitar wav folder> <listening page folder> [<Mores' qualified_selected_impulses.mat>]
@@ -63,7 +63,7 @@ def write(path, x, gain):
 
 # The letter in the model's file names. Give it the next letter when the model changes how it sounds: the listening page keeps the
 # owner's comment by file name, and a comment must stay with the sound it was about.
-VERSION = "c"
+VERSION = "d"
 
 
 def main():

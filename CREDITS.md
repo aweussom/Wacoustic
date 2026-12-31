@@ -1,4 +1,12 @@
-# Credits
+# Credits and licences
+
+Wacoustic as a whole is under the GNU General Public License, version 3 or later (`LICENSE`).
+
+- The guitar (`model/`, `engine/`): ours.
+- Panel, presets and reverb: the shared shell (`../../common`), from [ToneWerk](https://github.com/Michi71/ToneWerk) by Michi71
+  (GPL-3.0-or-later).
+- Framework: [JUCE](https://juce.com) (AGPLv3, or a commercial licence). Font: [Inter](https://github.com/rsms/inter) by Rasmus
+  Andersson (SIL Open Font License 1.1).
 
 - String physics: from ResonantGand by Nefoxya (cyrcule), MIT: https://github.com/cyrcule/ResonantGand. Its notice:
 

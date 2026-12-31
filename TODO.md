@@ -11,4 +11,11 @@
 - [ ] Decay by fret, not only by string.
 - [ ] Palm mute, slides, hammer-on and pull-off.
 - [ ] Dynamics: not from Meta (one take per note, two soft layers about 2 dB apart); from the owner's own guitar, with repeats.
-- [ ] Real time: C++ plug-in.
+- [ ] The plug-in (2026-12-31: engine, product and tests are in; the engine is the model by check_engine.py):
+  - [ ] the owner listens to the plug-in's own render beside the model's;
+  - [ ] the level against the other W instruments (the instrument's trim in product/Product.cpp, tests "[.presetlevels]");
+  - [ ] install, and tell the hosts: the preset by string for a strummer, the latency;
+  - [ ] the shell's change (an engine's own latency, a name that is W from the start) is in the Wcommon working copy: the other
+        three instruments' tests, then commit there;
+  - [ ] played by hand it is 40 ms late: a switch that lets the touch start at the key and the note follow, for live playing;
+  - [ ] an installer and a release workflow, as the other W instruments have.
