@@ -55,6 +55,39 @@ TEST_CASE ("Guitar: a harder stroke is louder, a let-go key falls silent, the pe
     CHECK (level (up, 1.0, 2.0) < level (held, 2.0, 3.0) - 40);
 }
 
+// Controller 20 is how the strokes are played, and stays until it is sent again or all controllers are reset.
+TEST_CASE ("Guitar: a palm-muted stroke starts as loud and dies fast, by controller 20", "[guitar]")
+{
+    PluginProcessor p;
+    ready (p, true);
+    const std::vector<Event> stroke { on (0.1, 0, 100), on (0.106, 22, 100), on (0.112, 42, 100) }; // E2, B2, E3: by string
+    const auto open = render (p, 2.0, stroke);
+    render (p, 2.0, { off (0.0, 0), off (0.0, 22), off (0.0, 42) });
+    auto with = stroke;
+    with.insert (with.begin(), cc (0.0, 20, 64));
+    const auto muted = render (p, 2.0, with);
+    render (p, 2.0, { off (0.0, 0), off (0.0, 22), off (0.0, 42) });
+    const auto still = render (p, 2.0, stroke); // nothing was sent: the palm stays
+    render (p, 2.0, { off (0.0, 0), off (0.0, 22), off (0.0, 42) });
+    with.front() = cc (0.0, 121, 0);
+    const auto reset = render (p, 2.0, with);
+    render (p, 2.0, { off (0.0, 0), off (0.0, 22), off (0.0, 42) });
+    with.front() = cc (0.0, 20, 64);
+    render (p, 2.0, with);
+    render (p, 2.0, { off (0.0, 0), off (0.0, 22), off (0.0, 42) });
+    with.front() = cc (0.0, 20, 0);
+    const auto back = render (p, 2.0, with);
+    const double lat = p.getLatencySamples() / 48000.0;
+    INFO ("the first 30 ms: open " << level (open, 0.1 + lat, 0.13 + lat) << " dB, muted " << level (muted, 0.1 + lat, 0.13 + lat) << " dB; from 0.5 to 1 s after: open "
+                                    << level (open, 0.6 + lat, 1.1 + lat) << " dB, muted " << level (muted, 0.6 + lat, 1.1 + lat) << " dB, still " << level (still, 0.6 + lat, 1.1 + lat)
+                                    << " dB, after a reset " << level (reset, 0.6 + lat, 1.1 + lat) << " dB, sent back " << level (back, 0.6 + lat, 1.1 + lat) << " dB");
+    CHECK (std::abs (level (muted, 0.1 + lat, 0.13 + lat) - level (open, 0.1 + lat, 0.13 + lat)) < 4);
+    CHECK (level (muted, 0.6 + lat, 1.1 + lat) < level (open, 0.6 + lat, 1.1 + lat) - 15);
+    CHECK (level (still, 0.6 + lat, 1.1 + lat) < level (open, 0.6 + lat, 1.1 + lat) - 15);
+    CHECK (std::abs (level (reset, 0.6 + lat, 1.1 + lat) - level (open, 0.6 + lat, 1.1 + lat)) < 1.5);
+    CHECK (std::abs (level (back, 0.6 + lat, 1.1 + lat) - level (open, 0.6 + lat, 1.1 + lat)) < 1.5);
+}
+
 // The pick lies on the string before a note sounds, and that is heard. The plug-in tells the host how long before, so the notes
 // themselves keep their places: a strum whose strings came 11 to 40 ms late, each by its own, would not be the strum that was asked for.
 TEST_CASE ("Guitar: a note is let go at the latency the host is told, at any rate", "[guitar]")

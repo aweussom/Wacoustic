@@ -44,6 +44,13 @@ CONTACT_HZ, CONTACT_BAND_DB = [100, 200, 400, 800, 1600, 3200, 6400, 12800], [-3
 # a plug-in must.
 PEAK_DB = 4.4
 PLANES = ((1.0, 0.0), (0.4, 0.3))               # the string's two planes: level, Hz apart
+RISE = 0.0012                                   # seconds: a partial comes in
+# The palm of the picking hand on the strings at the bridge (palm mute). It takes this share of a partial at each passing of the
+# wave, and this more per kHz of the partial, since it is soft and wide; so what it adds to a partial's decay goes with the note's
+# frequency. Figures from reasoning, approved by ear (the owner, 2026-12-31): no recording of a palm mute was at hand.
+MUTE = (0.1, 0.3)
+# A hand does not mute the same at every stroke: the amount is exp(MUTE_SPREAD z), and z keeps MUTE_STAYS of the last stroke's.
+MUTE_SPREAD, MUTE_STAYS = 0.2, 0.5
 
 
 def lead(string, fret, velocity=80, seed=0):
@@ -79,7 +86,23 @@ def contact(n_lead, rng):
     return x / np.sqrt((x[:n_lead] ** 2).mean())
 
 
-def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0):
+def reached(sigma):
+    """How far a partial that dies by sigma a second gets while it comes in: the top of exp(-sigma t) (1 - exp(-t / RISE))."""
+    a = sigma * RISE
+    return (a / (1 + a)) ** a / (1 + a) if a > 0 else 1.0
+
+
+def palm(rng, count):
+    """The palm's amount for each of `count` strokes, for note()'s mute."""
+    z, out = 0.0, []
+    for _ in range(count):
+        z = MUTE_STAYS * z + np.sqrt(1 - MUTE_STAYS ** 2) * rng.normal()
+        out.append(float(np.exp(MUTE_SPREAD * z)))
+    return out
+
+
+def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0, mute=0.0):
+    """mute: how much of the palm lies on the string, 0 none and 1 as measured out in MUTE."""
     rng = np.random.default_rng(seed + key(string, fret) * 131 + velocity)
     n_lead = int(rng.uniform(*CONTACT_MS) * (1.25 - 0.5 * velocity / 127) / 1000 * RATE)   # first draw: lead() gives the same
     s = p["strings"][string]
@@ -95,11 +118,14 @@ def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0):
             break
         amp = (pluck_shape(k, p["pluck"], fret) + 0.02 / k) * 10 ** (np.interp(np.log(fk), body_f, body_db) / 20)
         amp *= np.exp(-soft * min(fk, 5000) / 2500)
-        sigma = np.interp(np.log(fk), np.log(s["decay_hz"]), s["decay"])
+        own = np.interp(np.log(fk), np.log(s["decay_hz"]), s["decay"])
+        sigma = own + f0 * mute * (MUTE[0] + MUTE[1] * fk / 1000)
+        # the stroke is the same under the palm: a partial starts where an open one does, though it dies while it comes in
+        up = reached(own) / reached(sigma) if mute > 0 else 1.0
         risen += sum(level * level for level, _ in PLANES) * amp * amp / 2
         for level, detune in PLANES:
-            env = np.exp(-sigma * t) * (1 - np.exp(-t / 0.0012))
-            out += level * amp * env * np.sin(2 * np.pi * (fk + detune) * t + rng.uniform(0, 0.3))
+            env = np.exp(-sigma * t) * (1 - np.exp(-t / RISE))
+            out += level * amp * up * env * np.sin(2 * np.pi * (fk + detune) * t + rng.uniform(0, 0.3))
     top = max((pluck_shape(k, p["pluck"], fret) * 10 ** (np.interp(np.log(k * f0), body_f, body_db) / 20) for k in (1, 2, 3)))
     for mode_hz, mode_decay, strength in p.get("box", []):          # the body's own ringing: the same at every note
         out += strength * top * np.exp(-mode_decay * t) * (1 - np.exp(-t / 0.002)) * np.sin(2 * np.pi * mode_hz * t)
@@ -116,14 +142,14 @@ def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0):
 
 
 def play(p, events, length):
-    """events: (the time a note is let go in s, string, fret, velocity). The pick's touch comes before that time, and stops the note
-    the string was sounding."""
+    """events: (the time a note is let go in s, string, fret, velocity) and, for a palm-muted note, note()'s mute after them. The
+    pick's touch comes before that time, and stops the note the string was sounding."""
     out = np.zeros(int(length * RATE))
     events = sorted(events)
-    leads = [lead(string, fret, velocity, i) for i, (_, string, fret, velocity) in enumerate(events)]
-    for i, (at, string, fret, velocity) in enumerate(events):
+    leads = [lead(e[1], e[2], e[3], i) for i, e in enumerate(events)]
+    for i, (at, string, fret, velocity, *mute) in enumerate(events):
         later = [e[0] - leads[j] / RATE for j, e in enumerate(events) if j > i and e[1] == string]
-        x = note(p, string, fret, (later[0] if later else length) - at, velocity, 0.08, i)
+        x = note(p, string, fret, (later[0] if later else length) - at, velocity, 0.08, i, *mute)
         a = int(at * RATE) - leads[i]
         if a < 0:
             x, a = x[-a:], 0

@@ -30,6 +30,9 @@ reverb, build script), and does not build without it.
   that stops itself, at key = 20 x string + fret. A strummed part then plays either guitar, unchanged.
 - A stroke on a string stops the note that string was sounding. Letting a key go is the hand stopping the string; the sustain
   pedal (CC64) holds. CC11 is expression.
+- **Palm mute**: controller 20 is how the strokes are played, and it stays until it is sent again: under 43 open, from 43
+  palm-muted (send 0 and 64). A palm-muted stroke starts as an open one and dies fast, the high partials first, and no two
+  strokes are muted quite alike. Reset All Controllers (CC121) opens the hand. Values from 85 are kept for the dead stroke.
 - **Pick, Tone, Decay, Body**: at 0 the guitar as it was fitted. Every control can be learned to a MIDI controller: right-click it.
 - It is dry, with a reverb in the panel that is off from the start. There is no chorus, on purpose.
 - **Latency: about 43 ms, told to the host.** So that the notes keep their places although the pick comes before them, every note
@@ -64,7 +67,7 @@ python model/check_engine.py build/render.exe                           # is the
 ```
 
 `check_engine.py` plays the same notes through the model and the engine (`cmake --build build --target render`) and compares them
-sample for sample: single notes agree to 2 parts in 10 million, passages to a few in 10 000.
+sample for sample: single notes, open and palm-muted, agree to 2 parts in 10 million, passages to a few in 10 000.
 
 With a third argument, Robert Mores' archive of measured guitar bodies (Zenodo 4604577, CC BY 4.0), `compare.py` also puts the
 strings on bodies from it. A first try, and classical guitars' bodies.

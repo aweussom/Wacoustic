@@ -5,7 +5,9 @@
 //   render play <file> <frames> <events>   <events>: a text file, one line each, at a sample from the start:
 //                                            on <sample> <string> <fret> <velocity>
 //                                            off <sample> <string> <fret>
+//                                            mute <sample> <string> <fret> <velocity> <amount>   a palm-muted note
 //                                          writes <frames> samples as 32-bit floats
+//   render palm <count>                    the palm's amount for that many strokes, one a line
 //   render cost <seconds>                  six strings struck again and again: the share of real time it takes
 #include "guitar.hpp"
 
@@ -24,6 +26,7 @@ struct Event
     long long at;
     bool on;
     int string, fret, velocity;
+    double mute;
 };
 
 int fail (const char* what)
@@ -51,11 +54,13 @@ int main (int argc, char** argv)
         std::ifstream in (argv[4]);
         for (std::string kind; in >> kind;)
         {
-            Event e { 0, kind == "on", 0, 0, 0 };
+            Event e { 0, kind == "on" || kind == "mute", 0, 0, 0, 0.0 };
             in >> e.at >> e.string >> e.fret;
             if (e.on)
                 in >> e.velocity;
-            if (!in || (kind != "on" && kind != "off"))
+            if (kind == "mute")
+                in >> e.mute;
+            if (!in || (kind != "on" && kind != "off" && kind != "mute"))
                 return fail ("bad events file");
             events.push_back (e);
         }
@@ -69,7 +74,7 @@ int main (int argc, char** argv)
             {
                 const auto& e = events[next];
                 if (e.on)
-                    guitar.noteOn (e.string, e.fret, e.velocity);
+                    guitar.noteOn (e.string, e.fret, e.velocity, e.mute);
                 else
                     guitar.noteOff (e.string, e.fret);
             }
@@ -83,6 +88,13 @@ int main (int argc, char** argv)
         std::ofstream out (argv[2], std::ios::binary);
         out.write (reinterpret_cast<const char*> (sound.data()), std::streamsize (sound.size() * sizeof (float)));
         return out ? 0 : fail ("could not write");
+    }
+    if (what == "palm" && argc == 3)
+    {
+        Guitar guitar;
+        for (int i = 0, count = std::atoi (argv[2]); i < count; ++i)
+            std::printf ("%.17g\n", guitar.palm());
+        return 0;
     }
     if (what == "cost" && argc == 3)
     {
@@ -105,5 +117,5 @@ int main (int argc, char** argv)
         std::printf ("share of real time: %.2f %% on average, %.2f %% in the worst block of 256\n", 100 * spent / seconds, 100 * worst);
         return 0;
     }
-    return fail ("render noise <file> | render play <file> <frames> <events file> | render cost <seconds>");
+    return fail ("render noise <file> | render play <file> <frames> <events file> | render palm <count> | render cost <seconds>");
 }

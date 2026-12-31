@@ -58,6 +58,13 @@ double interp (double x, const double* xp, const double* fp, int n)
 
 double hz (int note) { return 440.0 * std::pow (2.0, (note - 69) / 12.0); }
 
+// how far a partial that dies by sigma a second gets while it comes in: the top of exp(-sigma t) (1 - exp(-t / kRise))
+double reached (double sigma)
+{
+    const double a = sigma * kRise;
+    return a > 0.0 ? std::pow (a / (1 + a), a) / (1 + a) : 1.0;
+}
+
 // the bridge force of partial k of a string plucked kPluck metres from the bridge and stopped at a fret
 double pluckShape (int k, int fret) { return std::abs (std::sin (k * kPi * kPluck / (kScale * std::pow (2.0, -fret / 12.0)))) / k; }
 
@@ -180,6 +187,8 @@ struct Guitar::State
     Note notes[Guitar::kStrings][kSlots];
     std::int64_t now = 0;    // samples since reset
     std::uint64_t count = 0; // notes since reset
+    Random palmRandom { 2 }; // the palm's amount from stroke to stroke
+    double palmZ = 0.0;
     std::vector<double> mix;
 
     Note& slot (int string)
@@ -299,6 +308,17 @@ void Guitar::reset()
             n.active = false;
     s_->now = 0;
     s_->count = 0;
+    s_->palmRandom = Random { 2 };
+    s_->palmZ = 0.0;
+}
+
+double Guitar::palm()
+{
+    State& s = *s_;
+    const double u = s.palmRandom.uniform (0.0, 1.0), angle = 2.0 * kPi * s.palmRandom.uniform (0.0, 1.0);
+    const double normal = std::sqrt (-2.0 * std::log (1.0 - u)) * std::cos (angle);
+    s.palmZ = kMuteStays * s.palmZ + std::sqrt (1 - kMuteStays * kMuteStays) * normal;
+    return std::exp (kMuteSpread * s.palmZ);
 }
 
 const std::vector<double>& Guitar::noise() const { return s_->noise; }
@@ -312,7 +332,7 @@ int Guitar::sounding() const
     return count;
 }
 
-void Guitar::noteOn (int string, int fret, int velocity)
+void Guitar::noteOn (int string, int fret, int velocity, double mute)
 {
     if (string < 0 || string >= kStrings || fret < 0 || fret >= kFrets || velocity < 1)
         return;
@@ -352,12 +372,16 @@ void Guitar::noteOn (int string, int fret, int velocity)
             break;
         double amp = (pluckShape (k, fret) + 0.02 / k) * std::pow (10.0, interp (std::log (fk), s.logBodyHz, kBodyDb, kBodyPoints) / 20.0);
         amp *= std::exp (-soft * std::min (fk, 5000.0) / 2500);
-        const double sigma = interp (std::log (fk), s.logDecayHz[string], kDecay[string], kDecayPoints) / s.voicing.decay;
+        const double own = interp (std::log (fk), s.logDecayHz[string], kDecay[string], kDecayPoints) / s.voicing.decay;
+        // the palm takes its share at each passing of the wave, so what it adds goes with the note's frequency; and the stroke
+        // is the same under it: a partial starts where an open one does, though it dies while it comes in
+        const double sigma = own + f0 * mute * (kMute[0] + kMute[1] * fk / 1000);
+        const double up = mute > 0.0 ? reached (own) / reached (sigma) : 1.0;
         risen += planes * amp * amp / 2;
         for (int plane = 0; plane < kPlanes; ++plane)
         {
             const double phase = random.uniform (0.0, 0.3), turn = 2 * kPi * (fk + kPlaneHz[plane]) / kRate, shrink = std::exp (-sigma / kRate);
-            const double size = kPlaneLevel[plane] * amp * gain;
+            const double size = kPlaneLevel[plane] * amp * up * gain;
             n.re[n.turning] = size * std::cos (phase);
             n.im[n.turning] = size * std::sin (phase);
             n.cr[n.turning] = shrink * std::cos (turn);
@@ -366,7 +390,7 @@ void Guitar::noteOn (int string, int fret, int velocity)
         }
     }
     n.unrisen = 1.0;
-    n.risePerSample = std::exp (-1.0 / (0.0012 * kRate));
+    n.risePerSample = std::exp (-1.0 / (kRise * kRate));
 
     double top = 0.0; // the body's own ringing: the same at every note, as strong as the note's lowest partials
     for (int k = 1; k <= 3; ++k)

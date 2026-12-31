@@ -34,3 +34,15 @@
   high partials died faster than the 1.2 ms they take to rise. A finger lying on a string takes its share at each passing of the
   wave, the same of every partial, so what it adds goes with the note's frequency, not the partial's; and the partial must start
   where an open one does. That is the trial in TODO.
+- **A dead stroke as the note dying fast: every partial loses 1.2 at each passing of the wave (trial A, 2026-12-31).** Verdict:
+  very wrong alone; the owner heard "white noise or something" in two bars of dead sixteenths. Between open strokes, on beats two
+  and four, the same stroke was "fairly good": the chord covers it. Measured on one downstroke over six strings: the partials die
+  within about 10 ms on the low E and 3 ms on the high, so six strings 12 ms apart make one burst of some 70 ms with no pitch in
+  it, and what is left after it is the two body resonances (of a single dead string, everything above 400 Hz lies 25-45 dB under
+  them). The pick's touch is 20 dB under the rest, so it is not the noise he heard. A second attempt, the open string under three
+  fingers, each taking most where a partial moves and little at its nodes, measured the same on all of this and was not put
+  before him. Not a third guess: a recording to go by first.
+  **Update 2026-12-31:** with the body's own ringing in the mids under the same stroke (trial C: 19 modes from 258 to 1465 Hz,
+  as strong as the recordings have them between a note's partials) it was "Bra" between open strokes, and alone still no
+  guitar: "I do not know what it sounds like, but an acoustic guitar it is not". The ringing is measured and may stay; the dead
+  stroke by itself waits for a recording of one on a flat-top.

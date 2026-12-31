@@ -31,6 +31,10 @@ class Mix:
     def uniform(self, low=0.0, high=1.0):
         return low + (high - low) * ((self.next() >> 11) / 9007199254740992.0)
 
+    def normal(self):
+        u, angle = self.uniform(), 2 * np.pi * self.uniform()
+        return np.sqrt(-2 * np.log(1 - u)) * np.cos(angle)
+
 
 def run(exe, *args):
     done = subprocess.run([str(exe), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
@@ -84,13 +88,42 @@ def main():
         if worst > 2e-6:
             failed.append("single notes")
 
+        # the same under the palm, a little, as measured out and a lot
+        worst = 0.0
+        for string in range(6):
+            for fret in (0, 5, 12, 19):
+                for mute in (0.6, 1.0, 1.5):
+                    model = g.note(p, string, fret, hold / g.RATE, 80, tail, 0, mute)
+                    lead = g.lead(string, fret, 80)
+                    frames = 1920 + len(model) - lead + 200
+                    engine = play(exe, folder, frames, [f"mute 0 {string} {fret} 80 {mute!r}", f"off {hold} {string} {fret}"])
+                    padded = np.zeros(frames)
+                    padded[1920 - lead:1920 - lead + len(model)] = model
+                    worst = max(worst, np.abs(engine - padded).max() / np.abs(model).max())
+        print(f"72 palm-muted notes: the largest difference is {worst:.1e} of the note's peak")
+        if worst > 2e-6:
+            failed.append("palm-muted notes")
+
+        # the palm's amount from stroke to stroke
+        amounts = g.palm(Mix(2), 24)
+        told = [float(line) for line in run(exe, "palm", 24).split()]
+        worst = max(abs(a - b) for a, b in zip(amounts, told)) if len(told) == 24 else 1.0
+        print(f"the palm's amount for 24 strokes, from {min(amounts):.2f} to {max(amounts):.2f}: the largest difference is {worst:.1e}")
+        if worst > 1e-12:
+            failed.append("the palm's amounts")
+
         # passages: the next touch on a string stops the note before it. The model knows a note's length when it starts it and
         # counts it in fractions of a sample; the engine learns it at the next touch, in whole samples
         fast = [(0.25 + 0.05 * i, 2, i % 5, 60 + 5 * (i % 9)) for i in range(40)]
-        for name, (events, length) in (("strumming", compare.strum()), ("one string, 20 notes a second", (fast, 2.5))):
+        # palm-muted eighths on the three low strings, an open stroke at the end of each bar
+        chug = [(0.25 + 0.3 * i + 0.006 * j, j, fret, 95 if i % 4 == 0 else 78) + (() if i % 8 == 7 else (amounts[i],))
+                for i in range(16) for j, fret in enumerate((0, 2, 2))]
+        for name, (events, length) in (("strumming", compare.strum()), ("one string, 20 notes a second", (fast, 2.5)),
+                                       ("palm-muted eighths", (chug, 5.6))):
             events = sorted(events)
             model = g.play(p, events, length)
-            lines = [f"on {int(at * g.RATE)} {string} {fret} {velocity}" for at, string, fret, velocity in events]
+            lines = [f"on {int(at * g.RATE)} {string} {fret} {velocity}" if not mute else f"mute {int(at * g.RATE)} {string} {fret} {velocity} {mute[0]!r}"
+                     for at, string, fret, velocity, *mute in events]
             engine = play(exe, folder, len(model) + 1920, lines)[1920:]
             worst = np.abs(engine - model).max() / np.abs(model).max()
             print(f"{name}: {len(events)} notes, the largest difference is {worst:.1e} of the peak")

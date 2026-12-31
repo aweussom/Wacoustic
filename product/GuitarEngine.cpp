@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace tw::engines
 {
@@ -13,6 +14,10 @@ namespace
 {
     using wacoustic::Guitar;
     constexpr int kOpen[Guitar::kStrings] { 40, 45, 50, 55, 59, 64 }; // E2 A2 D3 G3 B3 E4
+    // How the strokes are played is a controller, and stays until it is sent again: under 43 open, from 43 palm-muted (the
+    // palm of the picking hand on the strings at the bridge). A player sends it before the stroke's notes.
+    constexpr int kStrokeCc = 20;
+    constexpr int kOneStroke = 1440; // 30 ms: note-ons no further apart are one stroke of the hand, under one palm
 
     class GuitarEngine final : public SoundEngine
     {
@@ -30,6 +35,9 @@ namespace
             guitar_.reset();
             std::fill (std::begin (key_), std::end (key_), -1);
             pedal_ = false;
+            muted_ = false;
+            now_ = 0;
+            lastMuted_ = -kOneStroke - 1;
         }
 
         void noteOn (int, int note, int velocity) override
@@ -39,7 +47,13 @@ namespace
                 return;
             key_[string] = note;
             down_[string] = true;
-            guitar_.noteOn (string, fretOf (string, note), velocity);
+            if (muted_)
+            {
+                if (now_ - lastMuted_ > kOneStroke) // a new stroke: the hand lies a little differently
+                    palm_ = guitar_.palm();
+                lastMuted_ = now_;
+            }
+            guitar_.noteOn (string, fretOf (string, note), velocity, muted_ ? palm_ : 0.0);
         }
 
         void noteOff (int, int note) override
@@ -55,6 +69,10 @@ namespace
 
         void controller (int cc, int value) override
         {
+            if (cc == kStrokeCc)
+                muted_ = value >= 43;
+            else if (cc == 121) // reset all controllers
+                muted_ = false;
             if (cc != 64)
                 return;
             pedal_ = value >= 64;
@@ -79,6 +97,7 @@ namespace
             guitar_.process (left, frames);
             for (int i = 0; i < frames; ++i)
                 right[i] = left[i] *= gain_;
+            now_ += frames;
         }
 
         int activeKeys() const override { return guitar_.sounding(); }
@@ -122,6 +141,9 @@ namespace
         int key_[Guitar::kStrings]; // the key that holds each string, -1: none
         bool down_[Guitar::kStrings] {}; // ... and whether it is down, or only held by the pedal
         bool pedal_ = false;
+        bool muted_ = false;   // the strokes are palm-muted (kStrokeCc)
+        double palm_ = 1.0;    // ... by this much, for the stroke that is being played
+        std::int64_t now_ = 0, lastMuted_ = -kOneStroke - 1; // samples since prepare(); the last palm-muted note-on
     };
 } // namespace
 

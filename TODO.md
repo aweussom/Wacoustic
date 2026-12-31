@@ -9,10 +9,32 @@
       guitars' bodies. No body ringing of their own yet, and the measured answers are cut at 50 ms.
 - [ ] Coupling through the bridge: sympathetic strings and the two-stage decay (not in yet; ResonantGand has it for the piano).
 - [ ] Decay by fret, not only by string.
-- [ ] Dead and palm-muted strokes (2026-12-31): a first trial is on the listening page for the owner, not in the model yet. The
-      hand adds to a partial's decay the note's frequency times what it takes at each passing of the wave: a finger on the string
-      1.2 of every partial, the palm at the bridge 0.1 and 0.3 more per kHz. Figures from reasoning, with no recording to fit: the
-      owner's ears decide. Then: guitar.py, the engine, and how a host asks for them (a controller before the stroke, or key switches).
+- [x] Palm mute (2026-12-31): in the model (note()'s mute, MUTE), the engine (noteOn's mute, palm()) and the plug-in (controller
+      20: under 43 open, from 43 palm-muted, until it is sent again). The palm adds to a partial's decay the note's frequency
+      times what it takes at each passing of the wave, 0.1 and 0.3 more per kHz, and the amount moves by about 20 % from stroke
+      to stroke, half of it staying to the next. Figures from reasoning, approved by ear ("Bra", then with the spread
+      "Godkjent").
+- [ ] The dead stroke (2026-12-31): not in the model. Trial A (the note dying fast) was fairly good between open strokes and
+      very wrong alone (TODONT). What a dead stroke is, from a CC0 archtop's muted strings (Karoryfer Shinyguitar, microphone):
+      the string dies at once and the body rings for 30-50 ms, 10 dB down after 20 ms and 22 after 50, nearly all of it between
+      150 and 1000 Hz. The model's body has no ringing of its own above its two low modes. The steel-string recordings have it,
+      between the partials of a note's first 85 ms: 19 tops from 258 to 1465 Hz, 30-43 dB under the note, dying by 27-59 a
+      second. Trial C starts those modes at every dead stroke. The owner: between open strokes "Bra"; alone "I do not know
+      what it sounds like, but an acoustic guitar it is not". So no further trial before he has recorded dead strokes on his
+      own guitar (dead strums, each string dead by itself, a few open chords for the level). When there is one that holds
+      alone: the modes go into params.json (fit.py) and the engine, and the dead stroke takes the top third of controller 20.
+      The same modes under open notes are worth a trial of their own (they may be the 400-1000 Hz and the snap at the attack
+      that the two entries above miss).
+- [ ] A new engine starts open: when a voicing knob rebuilds the engine, the stroke's state is lost until controller 20 is sent
+      again (the shell sends only the pedal to a new engine).
+- [ ] Tuning (2026-12-31): the model puts every note on equal temperament. The recorded guitar does not (119 notes: 5 cents of
+      spread, frets 1-4 two to seven cents sharp on four of the strings), and the approved strumming with those cents was heard as
+      "a tiny bit less sour". The owner tunes with a strobe tuner's sweetened setting for acoustic guitar; a trial with each
+      string flat by the figures reported for it (-12, -10, -8, -4, -6, -3 cents, low E to high E; the maker prints none) was
+      "all right, vaguely sour in D". It is: those figures take off what a real guitar adds (a fretted, hard-struck string goes
+      sharp, the low ones most), and the model adds nothing, so its D chord gets the third 5 cents wider than equal temperament
+      has it (root on the D string at -8, third on the high E at -3). Not to be put in as it is. If a tuning goes in: the
+      guitar's own measured deviations, or cents per string as a control, new and last.
 - [ ] Slides, hammer-on and pull-off, harmonics.
 - [ ] Level from note to note (2026-12-31, 119 notes, 0.5 s rms): the recordings span 27 dB, the model 19 dB, so it is evener than
       the guitar it was fitted to, and the loud notes are the body's (G#2 on 104 Hz, F#3 on 188 Hz). Note by note the model is

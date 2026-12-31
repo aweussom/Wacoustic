@@ -27,6 +27,8 @@
 - Saved in projects, so never renamed or reordered: `Product::name` "Wacoustic", the plug-in code WAcG, the controls `guitar_pick`,
   `guitar_tone`, `guitar_decay`, `guitar_body`, `guitar_keys` and their order, the presets' places (their MIDI programs) and names.
   New ones at the end.
+- Written into hosts' rules, so never renumbered: controller 20 is how the strokes are played, a state that stays until it is
+  sent again; under 43 open, from 43 palm-muted, and from 85 kept for the dead stroke. `prepare()` and CC121 open the hand.
 - The shell's rules hold here too (`../../common/CLAUDE.md`): nothing allocated, locked or printed on the audio thread; plain drawn
   controls.
 - No chorus on an acoustic guitar (the owner, 2026-12-31): no such effect in the plug-in, none in a preset. Dimension and reverb only.

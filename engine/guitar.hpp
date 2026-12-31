@@ -35,7 +35,11 @@ public:
 
     void reset(); // silence; the next note is the first again
     // real time, no allocation
-    void noteOn (int string, int fret, int velocity); // the pick's touch stops what the string was sounding
+    // The pick's touch stops what the string was sounding. mute: how much of the palm lies on the string at the bridge, 0 none
+    // (an open stroke) and 1 a palm mute as the model has it.
+    void noteOn (int string, int fret, int velocity, double mute = 0.0);
+    // A hand does not mute the same at every stroke: the palm's amount for the next stroke's notes, about 1. Once a stroke.
+    double palm();
     void noteOff (int string, int fret);              // the hand stops the string
     void process (float* out, int frames);            // mono, overwritten
     int sounding() const;                             // notes that sound or wait for their touch
