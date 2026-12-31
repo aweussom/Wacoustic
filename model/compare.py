@@ -1,13 +1,29 @@
 # SPDX-License-Identifier: MIT
 """Writes the model and the recordings side by side to the listening page: Gitar-*.wav.
 
-    python model/compare.py <Meta steel guitar wav folder> <listening page folder>
+    python model/compare.py <Meta steel guitar wav folder> <listening page folder> [<Mores' qualified_selected_impulses.mat>]
+
+With the third argument: the strumming also on bodies from Robert Mores' archive (CC BY 4.0), the body curve swapped.
 """
 import sys, wave
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
-import guitar as g, fit
+import guitar as g, fit, mores
+
+BODIES = {"torres1859": 47, "devoe2018": 21, "fleta1953": 48}
+
+
+def with_body(p, m, number):
+    """p with the body curve of guitar `number` of the archive: its sound per force at the bridge, by the curve's own frequencies and
+    at the level the measured curve has from 100 Hz to 5 kHz. Without the first body's own ringing."""
+    f, h = mores.body(m, number, 0.05)
+    centre = np.array(p["body"]["hz"])
+    db = np.array([10 * np.log10((h[(f >= c / 1.06) & (f < c * 1.06)] ** 2).mean()) for c in centre])
+    mid = (centre > 100) & (centre < 5000)
+    db += np.array(p["body"]["db"])[mid].mean() - db[mid].mean()
+    return dict(p, body={"hz": p["body"]["hz"], "db": [float(v) for v in db]}, box=[])
+
 
 SCALE_NOTES = [(s, f) for s in range(6) for f in (0, 4)]
 # string by string frets of open chords, None: not struck
@@ -45,19 +61,30 @@ def write(path, x, gain):
         w.writeframes((np.clip(x * gain, -1, 1) * 32767).astype("<i2").tobytes())
 
 
+# The letter in the model's file names. Give it the next letter when the model changes how it sounds: the listening page keeps the
+# owner's comment by file name, and a comment must stay with the sound it was about.
+VERSION = "c"
+
+
 def main():
     folder, page = Path(sys.argv[1]), Path(sys.argv[2])
-    p = g.load()
-    rec = np.concatenate([fit.read(fit.file_of(folder, s, f))[:int(1.5 * g.RATE)] for s, f in SCALE_NOTES])
-    mod = np.concatenate([g.note(p, s, f, 1.4, 80, 0.1)[:int(1.5 * g.RATE)] for s, f in SCALE_NOTES])
     events, length = strum()
-    pairs = {"skala": (rec, mod), "strumming": (sampled(folder, events, length), g.play(p, events, length))}
-    for name, (r, m) in pairs.items():
-        m = m * np.sqrt((r ** 2).mean() / (m ** 2).mean())           # the same loudness, for a fair comparison
-        gain = 0.7 / max(np.abs(r).max(), np.abs(m).max())
-        write(page / f"Gitar-{name}-opptak.wav", r, gain)
-        write(page / f"Gitar-{name}-modell.wav", m, gain)
-        print(f"Gitar-{name}: {len(r) / g.RATE:.1f} s")
+    p = g.load()
+    sounds = {"skala-opptak": np.concatenate([fit.read(fit.file_of(folder, s, f))[:int(1.5 * g.RATE)] for s, f in SCALE_NOTES]),
+              "strumming-opptak": sampled(folder, events, length),
+              f"skala-modell-{VERSION}": np.concatenate([g.note(p, s, f, 1.4, 80, 0.1)[:int(1.5 * g.RATE)] for s, f in SCALE_NOTES]),
+              f"strumming-modell-{VERSION}": g.play(p, events, length)}
+    if len(sys.argv) > 3:
+        archive = mores.load(sys.argv[3])
+        for name, number in BODIES.items():
+            sounds[f"strumming-modell-{name}-{VERSION}"] = g.play(with_body(p, archive, number), events, length)
+    for name, x in sounds.items():                                   # each as loud as its recording, for a fair comparison
+        r = sounds[name.split("-")[0] + "-opptak"]
+        sounds[name] = x * np.sqrt((r ** 2).mean() / (x ** 2).mean())
+    gain = 0.7 / max(np.abs(x).max() for x in sounds.values())       # one gain for all of them
+    for name, x in sounds.items():
+        write(page / f"Gitar-{name}.wav", x, gain)
+        print(f"Gitar-{name}: {len(x) / g.RATE:.1f} s")
 
 
 if __name__ == "__main__":

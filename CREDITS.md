@@ -25,3 +25,6 @@
       SOFTWARE.
 
 - model/params.json is measured from Meta Open Sound, Meta Steel Guitar 1.0.1, CC0 1.0: https://github.com/facebookincubator/Meta-open-sound
+- Body responses in model/compare.py's body swap: Robert Mores, "Archive for the acoustical documentation of classical Spanish
+  guitars, flamenco guitars and romantic guitars from private and public collections - bridge mobility", Zenodo 4604577, CC BY 4.0:
+  https://zenodo.org/records/4604577. The archive's file is not in this repository.

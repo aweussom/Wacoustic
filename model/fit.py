@@ -18,7 +18,7 @@ BINS = np.geomspace(70, 12000, 46)              # for the body curve, about a si
 DECAY_BINS = np.geomspace(70, 12000, 14)
 
 
-def read(path):
+def read(path, threshold=0.03):
     with wave.open(str(path), "rb") as w:
         channels, width, rate, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
         raw = w.readframes(n)
@@ -30,7 +30,7 @@ def read(path):
     else:
         x = np.frombuffer(raw, f"<i{width}") / float(1 << (8 * width - 1))
     x = x.reshape(-1, channels).mean(axis=1)
-    onset = int(np.argmax(np.abs(x) > np.abs(x).max() * 0.03))
+    onset = int(np.argmax(np.abs(x) > np.abs(x).max() * threshold))
     return x[max(onset - 48, 0):]
 
 
@@ -141,8 +141,11 @@ def correct(folder, out, notes, passes=6):
         ratio = []
         for (s, f, _, _), want in zip(notes, target):
             have = bands(g.note(out, s, f, 1.0, 80, 0.0))
-            ratio.append(np.where(want > -45, want - have, np.nan))      # where the recording has something to say
-        diff = np.clip(np.nan_to_num(np.nanmedian(np.array(ratio), axis=0)), -6, 6)
+            ratio.append((np.where(want > -45, 10 ** (want / 10), np.nan), np.where(want > -45, 10 ** (have / 10), np.nan)))
+        # by energy over the notes, not the median of dB: partials that land on a body resonance are much stronger, and a median
+        # leaves the mids 4-6 dB weak over a passage (measured)
+        wanted, had = (np.nanmean(np.array([r[i] for r in ratio]), axis=0) for i in (0, 1))
+        diff = np.clip(np.nan_to_num(10 * np.log10(wanted / had)), -6, 6)
         step = np.interp(np.log(out["body"]["hz"]), np.log(centre), diff)
         out["body"]["db"] = [round(float(v), 2) for v in np.array(out["body"]["db"]) + 0.6 * step]
         print(f"body pass {n + 1}: missing dB per band", " ".join(f"{v:+.0f}" for v in diff), flush=True)

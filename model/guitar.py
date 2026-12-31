@@ -35,8 +35,39 @@ def load():
     return json.loads(PARAMS.read_text(encoding="utf-8"))
 
 
+# Measured on Meta's steel guitar (medium strength, 30 notes; 2026-12-31): before a note is let go the pick lies on the string for
+# 15-32 ms (median 24), heard as a soft thump 30 dB under the note's peak, mostly under 400 Hz.
+CONTACT_MS, CONTACT_DB = (15.0, 32.0), -30.0
+CONTACT_HZ, CONTACT_BAND_DB = [100, 200, 400, 800, 1600, 3200, 6400, 12800], [-3, -4, -16, -20, -28, -25, -33]
+
+
+def lead(string, fret, velocity=80, seed=0):
+    """Samples from the pick's touch to the note being let go, for note() with the same arguments."""
+    rng = np.random.default_rng(seed + key(string, fret) * 131 + velocity)
+    return int(rng.uniform(*CONTACT_MS) * (1.25 - 0.5 * velocity / 127) / 1000 * RATE)
+
+
+def contact(n_lead, rng):
+    """The pick on the string: band-shaped noise that swells a little until the note is let go and dies in a few ms after. Its level
+    over the time on the string is 1."""
+    n, size = n_lead + int(0.012 * RATE), 8192
+    spec = np.fft.rfft(rng.standard_normal(size))
+    f = np.fft.rfftfreq(size, 1 / RATE)
+    gain = np.zeros(len(f))
+    for lo, hi, db in zip(CONTACT_HZ, CONTACT_HZ[1:], CONTACT_BAND_DB):
+        band = (f >= lo) & (f < hi)
+        gain[band] = np.sqrt(10 ** (db / 10) / band.sum())          # the band's share of the energy, whatever its width
+    x = np.fft.irfft(spec * gain, size)[1000:1000 + n]
+    t = np.arange(n)
+    shape = np.minimum(t / (0.003 * RATE), 1) * (0.7 + 0.3 * np.minimum(t / n_lead, 1))
+    shape[n_lead:] *= np.exp(-(t[n_lead:] - n_lead) / (0.003 * RATE))
+    x *= shape
+    return x / np.sqrt((x[:n_lead] ** 2).mean())
+
+
 def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0):
     rng = np.random.default_rng(seed + key(string, fret) * 131 + velocity)
+    n_lead = int(rng.uniform(*CONTACT_MS) * (1.25 - 0.5 * velocity / 127) / 1000 * RATE)   # first draw: lead() gives the same
     s = p["strings"][string]
     f0, b = hz(OPEN[string] + fret), s["B"] * 4 ** (fret / 12)      # B grows as the sounding length shrinks
     t = np.arange(int((hold + tail) * RATE)) / RATE
@@ -60,16 +91,27 @@ def note(p, string, fret, hold, velocity=80, tail=0.3, seed=0):
     out[off] *= np.exp(-(t[off] - hold) * 30)                       # the hand stops the string
     n = min(len(out), int(0.01 * RATE))
     out[-n:] *= np.linspace(1, 0, n)
-    return out * 10 ** (s["level_db"] / 20) * (velocity / 80) ** 0.8
+    out *= 10 ** (s["level_db"] / 20) * (velocity / 80) ** 0.8
+    first = out[:int(0.1 * RATE)] ** 2
+    peak = np.sqrt(np.convolve(first, np.ones(96) / 96, "same").max())
+    pre = contact(n_lead, rng) * peak * 10 ** (CONTACT_DB / 20)
+    whole = np.concatenate([np.zeros(n_lead), out])                 # the note is let go n_lead samples in
+    whole[:len(pre)] += pre[:len(whole)]
+    return whole
 
 
 def play(p, events, length):
-    """events: (start s, string, fret, velocity). A new note on a string stops the one sounding there."""
+    """events: (the time a note is let go in s, string, fret, velocity). The pick's touch comes before that time, and stops the note
+    the string was sounding."""
     out = np.zeros(int(length * RATE))
     events = sorted(events)
+    leads = [lead(string, fret, velocity, i) for i, (_, string, fret, velocity) in enumerate(events)]
     for i, (at, string, fret, velocity) in enumerate(events):
-        later = [e[0] for e in events[i + 1:] if e[1] == string]
+        later = [e[0] - leads[j] / RATE for j, e in enumerate(events) if j > i and e[1] == string]
         x = note(p, string, fret, (later[0] if later else length) - at, velocity, 0.08, i)
-        a = int(at * RATE)
-        out[a:a + len(x)] += x[:len(out) - a]
+        a = int(at * RATE) - leads[i]
+        if a < 0:
+            x, a = x[-a:], 0
+        x = x[:len(out) - a]
+        out[a:a + len(x)] += x
     return out
