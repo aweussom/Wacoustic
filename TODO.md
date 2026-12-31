@@ -10,12 +10,14 @@
 - [ ] Coupling through the bridge: sympathetic strings and the two-stage decay (not in yet; ResonantGand has it for the piano).
 - [ ] Decay by fret, not only by string.
 - [ ] Palm mute, slides, hammer-on and pull-off.
+- [ ] Asked for by a host that plays arranger styles (2026-12-31), most useful first: a soft strum noise without pitch (on keys of
+      its own or as a control: in such styles it carries the rhythm between the chords); palm mute and dead note by key switch or
+      controller; a 12-string; a high-strung guitar. And a rule for notes outside E2 to B5, which are silent today.
 - [ ] Dynamics: not from Meta (one take per note, two soft layers about 2 dB apart); from the owner's own guitar, with repeats.
 - [ ] The plug-in (2026-12-31: engine, product and tests are in; the engine is the model by check_engine.py):
   - [ ] the owner listens to the plug-in's own render beside the model's;
-  - [ ] the level against the other W instruments (the instrument's trim in product/Product.cpp, tests "[.presetlevels]");
+  - [x] the level against the other W instruments: -23.2 dB on the test chord, as Wpiano's grand (trim 0);
   - [ ] install, and tell the hosts: the preset by string for a strummer, the latency;
-  - [ ] the shell's change (an engine's own latency, a name that is W from the start) is in the Wcommon working copy: the other
-        three instruments' tests, then commit there;
+  - [x] the shell's change (an engine's own latency, a name that is W from the start) is in Wcommon since c779e43;
   - [ ] played by hand it is 40 ms late: a switch that lets the touch start at the key and the note follow, for live playing;
   - [ ] an installer and a release workflow, as the other W instruments have.

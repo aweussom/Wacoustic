@@ -11,6 +11,12 @@ string for 11 to 40 ms, and that soft thump is heard, as on a recording. Every f
 [Meta Open Sound](https://github.com/facebookincubator/Meta-open-sound)'s Meta Steel Guitar (CC0): `model/fit.py` measures them,
 `model/guitar.py` is the guitar in some 130 lines of Python, and `engine/guitar.cpp` is the same guitar for real time, sample for sample.
 
+**What it is for.** Strumming open chords, with up- and downstroke response. A stroke is given string by string, a few
+milliseconds from one string to the next, so a downstroke (the low string first, across all the strings of the chord) and an
+upstroke (the high string first, often only the highest few) differ as they do on a guitar. That is why a key can be a string and
+a fret (*Keys* at *Strings*, below): the one who strums says which string, a string struck again stops its old note, and the pick
+is heard on every string. Picked single notes and lines play too.
+
 One of the W instruments: it is built with their shared shell, [Wcommon](https://github.com/aweussom/Wcommon) (panel, presets,
 reverb, build script), and does not build without it.
 
@@ -20,6 +26,8 @@ reverb, build script), and does not build without it.
   *Notes*: a key is its note, E2 to B5, and a chord's notes take strings of their own, as a player's fingers would.
   *Strings*: a key is a string and a fret, for a player or a program that strums: key = 20 x string + fret, string 0 the low E,
   frets 0 to 19.
+  The same keys play a sampled guitar in [Wrompler](https://github.com/aweussom/Wrompler): an SFZ file with each string a group
+  that stops itself, at key = 20 x string + fret. A strummed part then plays either guitar, unchanged.
 - A stroke on a string stops the note that string was sounding. Letting a key go is the hand stopping the string; the sustain
   pedal (CC64) holds. CC11 is expression.
 - **Pick, Tone, Decay, Body**: at 0 the guitar as it was fitted. Every control can be learned to a MIDI controller: right-click it.
